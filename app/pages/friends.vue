@@ -75,7 +75,7 @@ const { data } = await useAsyncData('links', () => api.links(), { default: () =>
 const links = computed(() => data.value || [])
 const linkApplicationFormat = `名称：Levi’s space
 地址：https://leviqin.top
-头像：https://i.ibb.co/ch2crJbv/qiya.png
+头像：https://free.picui.cn/free/20262/2026/11/02/6ae831a24d61e.png
 描述：写代码，也记录生活；分享折腾、灵感与日常。`
 const copyStatus = ref<'idle' | 'success' | 'error'>('idle')
 let copyResetTimer: number | undefined
