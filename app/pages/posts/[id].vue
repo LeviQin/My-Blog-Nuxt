@@ -4,7 +4,45 @@
       <strong>预览模式</strong>
       <span>当前内容仅供查看，不会计入阅读量，也不会公开展示。</span>
     </div>
-    <article data-reading-scope>
+    <LifeMomentCard
+      v-if="isLifeMoment"
+      class="life-moment-detail"
+      data-reading-scope
+      detail
+      :article="article"
+      :tags="tags"
+      :images="lifeMomentImages"
+      :author-name="settings.blog_name"
+      :author-image="settings.blog_logo"
+      @image-click="openMomentImage"
+    >
+      <template #content>
+        <template v-if="article.life_moment_text !== undefined">
+          <h1 class="sr-only">{{ article.title }}</h1>
+          <p v-if="article.life_moment_text.trim()" class="moment-detail-text">{{ article.life_moment_text }}</p>
+        </template>
+        <div v-else class="moment-detail-legacy">
+          <h1>{{ article.title }}</h1>
+          <p v-if="article.article_description && article.article_description !== article.title" class="moment-detail-description">{{ article.article_description }}</p>
+          <MarkdownBody ref="markdownBody" :source="article.content" :enable-image-preview="true" @image-click="openImageFromBody" />
+        </div>
+      </template>
+      <template #footer>
+        <div ref="completionMarker" class="article-completion-marker" data-reading-end aria-hidden="true"></div>
+        <footer class="moment-detail-footer">
+          <time :datetime="article.published_at || article.updated_at">{{ articleDate(article.published_at || article.updated_at) }}</time>
+          <div v-if="!isPreview" class="moment-detail-actions">
+            <button class="moment-like" type="button" :class="{ liked }" :aria-pressed="liked" :disabled="liked || liking" @click="likeArticle">
+              <UiIcon name="heart" /> {{ liked ? '已点赞' : '点赞' }} · {{ article.likes + likeIncrease }}
+            </button>
+            <NuxtLink to="/guestbook">联系站长</NuxtLink>
+          </div>
+          <p v-if="likeError" class="moment-like-error" role="status">点赞失败，请重试</p>
+        </footer>
+        <NuxtLink class="moment-back" to="/category/daily"><UiIcon name="arrow-left" /> 返回生活碎片</NuxtLink>
+      </template>
+    </LifeMomentCard>
+    <article v-else data-reading-scope>
       <header class="post-header post-reveal">
         <div class="article-meta"><span v-if="isPinnedArticle(article)" class="article-pin" aria-label="置顶文章">置顶</span><time :datetime="article.published_at || article.updated_at">{{ articleDate(article.published_at || article.updated_at) }}</time><span v-if="categoryLabel">{{ categoryLabel }}</span><span>{{ article.view_count }} 次阅读</span></div>
         <h1>{{ article.title }}</h1>
@@ -17,24 +55,25 @@
           <p class="card-kicker">on this page</p>
           <a v-for="heading in headings" :key="heading.id" :class="[`toc-level-${heading.level}`, { active: activeHeading === heading.id }]" :href="`#${heading.id}`" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click="scrollToHeading($event, heading.id)">{{ heading.text }}</a>
         </aside>
-        <div class="post-content"><MarkdownBody ref="markdownBody" :source="article.content" :enable-image-preview="true" @image-click="openImageFromBody" /><div ref="completionMarker" class="article-completion-marker" data-reading-end aria-hidden="true"></div><div v-if="!isPreview" class="post-actions"><div class="post-action-group"><button class="button like-button" :class="{ liked }" type="button" :disabled="liked || liking" @click="likeArticle">{{ liked ? '已喜欢' : '喜欢这篇' }} · {{ article.likes + (liked ? 1 : 0) }}</button><ArticleShare :url="shareUrl" /></div><span class="reading-note">阅读进度 {{ progress }}%</span></div><Transition name="read-stamp"><div v-if="hasCompletedReading" class="read-complete-stamp" role="status" aria-live="polite"><img src="/images/ui/handmade/bookmark.webp" alt="" width="34" height="48" decoding="async"><div><strong>已读</strong><span>这一页被你认真翻完了</span></div></div></Transition></div>
+        <div class="post-content"><MarkdownBody ref="markdownBody" :source="article.content" :enable-image-preview="true" @image-click="openImageFromBody" /><div ref="completionMarker" class="article-completion-marker" data-reading-end aria-hidden="true"></div><div v-if="!isPreview" class="post-actions"><div class="post-action-group"><button class="button like-button" :class="{ liked }" type="button" :disabled="liked || liking" @click="likeArticle">{{ liked ? '已喜欢' : '喜欢这篇' }} · {{ article.likes + likeIncrease }}</button><ArticleShare :url="shareUrl" /></div><span class="reading-note">阅读进度 {{ progress }}%</span></div><Transition name="read-stamp"><div v-if="hasCompletedReading" class="read-complete-stamp" role="status" aria-live="polite"><img src="/images/ui/handmade/bookmark.webp" alt="" width="34" height="48" decoding="async"><div><strong>已读</strong><span>这一页被你认真翻完了</span></div></div></Transition></div>
       </div>
     </article>
-    <section v-if="relatedArticles.length" class="post-related" aria-label="继续阅读">
+    <section v-if="!isLifeMoment && relatedArticles.length" class="post-related" aria-label="继续阅读">
       <SectionHeading eyebrow="read next">你可能还会喜欢</SectionHeading>
       <div class="article-grid post-related-grid">
         <ArticleCard v-for="related in relatedArticles" :key="related.id" :article="related" :tags="tags" :category-names="categoryNames" />
       </div>
     </section>
-    <section class="post-comments"><SectionHeading eyebrow="private note">交流</SectionHeading><p class="page-lead">文章暂不开放公开评论。如果你有想法、问题或建议，欢迎私下联系站长。</p><NuxtLink class="button primary" to="/guestbook">联系站长 <UiIcon name="arrow-right" /></NuxtLink></section>
-    <nav class="neighbor-nav" aria-label="相邻文章"><NuxtLink v-if="previous" :to="`/posts/${previous.id}`"><UiIcon name="arrow-left" /> {{ previous.title }}</NuxtLink><span v-else /><NuxtLink v-if="next" :to="`/posts/${next.id}`">{{ next.title }} <UiIcon name="arrow-right" /></NuxtLink></nav>
-    <ImageLightbox :open="Boolean(lightboxImage)" :images="lightboxImages" :index="lightboxIndex" dialog-label="查看文章大图" @close="closeImage" @change="changeLightbox" />
+    <section v-if="!isLifeMoment" class="post-comments"><SectionHeading eyebrow="private note">交流</SectionHeading><p class="page-lead">文章暂不开放公开评论。如果你有想法、问题或建议，欢迎私下联系站长。</p><NuxtLink class="button primary" to="/guestbook">联系站长 <UiIcon name="arrow-right" /></NuxtLink></section>
+    <nav v-if="!isLifeMoment" class="neighbor-nav" aria-label="相邻文章"><NuxtLink v-if="previous" :to="`/posts/${previous.id}`"><UiIcon name="arrow-left" /> {{ previous.title }}</NuxtLink><span v-else /><NuxtLink v-if="next" :to="`/posts/${next.id}`">{{ next.title }} <UiIcon name="arrow-right" /></NuxtLink></nav>
+    <ImageLightbox :open="Boolean(lightboxImage)" :images="lightboxImages" :index="lightboxIndex" :dialog-label="isLifeMoment ? '查看生活碎片大图' : '查看文章大图'" @close="closeImage" @change="changeLightbox" />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Category, Tag } from '~/types/api'
-import { articleDate, articleImage, isPinnedArticle, markdownHeadings, resolveArticleTags } from '~/utils/article'
+import { articleDate, articleImage, dedupeGalleryImages, isPinnedArticle, markdownHeadings, resolveArticleTags } from '~/utils/article'
+import { renderMarkdown } from '~/utils/markdown'
 
 const route = useRoute()
 const api = useBlogApi()
@@ -45,6 +84,8 @@ type GalleryImage = { src: string; alt: string }
 const likedIds = useCookie<number[]>('liked-posts', { default: () => [] })
 const liked = computed(() => likedIds.value.includes(id))
 const liking = ref(false)
+const likeIncrease = ref(0)
+const likeError = ref(false)
 const coverImageFailed = ref(false)
 const activeHeading = ref('')
 const markdownBody = ref<{ getImages: () => GalleryImage[] }>()
@@ -65,6 +106,7 @@ const { data, error } = await useAsyncData(`post-${id}${isPreview ? '-preview' :
 if (error.value) throw error.value
 
 const article = computed(() => data.value?.article)
+const { settings } = useSiteSettings()
 const config = useRuntimeConfig()
 const shareUrl = computed(() => `${String(config.public.siteUrl || '').replace(/\/$/, '')}/posts/${id}`)
 const coverImage = computed(() => coverImageFailed.value ? '' : articleImage(article.value))
@@ -72,6 +114,18 @@ const headings = computed(() => markdownHeadings(article.value?.content || ''))
 const tags = computed(() => (data.value?.tags || []) as Tag[])
 const categoryNames = computed(() => new Map(((data.value?.categories || []) as Category[]).map((category) => [String(category.id), category.name || category.category_name || category.slug])))
 const categoryLabel = computed(() => categoryNames.value.get(String(article.value?.category)) || (/^\d+$/.test(String(article.value?.category || '')) ? '' : String(article.value?.category || '').trim()))
+const isLifeMoment = computed(() => (data.value?.categories || []).some(category =>
+  category.slug === 'daily' && String(category.id) === String(article.value?.category),
+))
+const lifeMomentImages = computed(() => {
+  if (!isLifeMoment.value || !article.value) return []
+  if (article.value.life_moment_text !== undefined) return article.value.gallery_images || []
+  const cover = coverImage.value
+  if (!cover) return []
+  const bodyImages = Array.from(renderMarkdown(article.value.content).matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g), match => (match[1] || '').replace(/&amp;/g, '&'))
+  const distinctImages = dedupeGalleryImages(bodyImages)
+  return dedupeGalleryImages([...distinctImages, cover]).length > distinctImages.length ? [cover] : []
+})
 const visibleTags = computed(() => resolveArticleTags(article.value?.article_tags, tags.value))
 const allArticles = computed(() => data.value?.all || [])
 const relatedArticles = computed(() => {
@@ -124,10 +178,14 @@ function openGallery(images: GalleryImage[], index: number) {
   lightboxIndex.value = Math.min(Math.max(index, 0), images.length - 1)
 }
 function openImageFromBody(payload: { image: GalleryImage; images: GalleryImage[]; index: number }) {
-  const images = coverImage.value
-    ? [{ src: coverImage.value, alt: article.value?.title || '文章封面' }, ...payload.images]
+  const cover = isLifeMoment.value ? lifeMomentImages.value[0] : coverImage.value
+  const images = cover
+    ? [{ src: cover, alt: article.value?.title || '文章封面' }, ...payload.images]
     : payload.images
-  openGallery(images, payload.index + (coverImage.value ? 1 : 0))
+  openGallery(images, payload.index + (cover ? 1 : 0))
+}
+function openMomentImage(payload: { images: GalleryImage[]; index: number }) {
+  openGallery([...payload.images, ...(markdownBody.value?.getImages() || [])], payload.index)
 }
 function openCoverImage() {
   if (!coverImage.value) return
@@ -143,7 +201,20 @@ function closeImage() {
   lightboxImages.value = []
   lightboxIndex.value = 0
 }
-async function likeArticle() { if (isPreview || liked.value) return; liking.value = true; try { await api.like(id); likedIds.value = [...likedIds.value, id] } finally { liking.value = false } }
+async function likeArticle() {
+  if (isPreview || liked.value || liking.value) return
+  liking.value = true
+  likeError.value = false
+  try {
+    await api.like(id)
+    likedIds.value = [...likedIds.value, id]
+    likeIncrease.value = 1
+  } catch {
+    likeError.value = true
+  } finally {
+    liking.value = false
+  }
+}
 
 watch(progress, (value) => {
   if (!isPreview && value >= 100) {
@@ -182,7 +253,7 @@ onMounted(() => {
     engagementTimer = setTimeout(trackEngagement, 30000)
   }
   nextTick(() => {
-    observeHeadings()
+    if (!isLifeMoment.value) observeHeadings()
     if (!isPreview && completionMarker.value) {
       completionObserver = new IntersectionObserver(([entry]) => {
         if (!entry?.isIntersecting || hasCompletedReading.value) return
@@ -215,6 +286,106 @@ useBlogSeo({
 </script>
 
 <style scoped>
+.life-moment-detail {
+  width: min(100%, 730px);
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 18px 28px 18px 23px;
+  background: var(--card);
+}
+
+.life-moment-detail :deep(.life-moment-author) { font-size: 1.08rem; }
+
+.moment-detail-text {
+  max-width: 68ch;
+  margin: 6px 0 0;
+  font-size: 1rem;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.moment-detail-legacy { min-width: 0; }
+
+.moment-detail-legacy h1 {
+  margin: 6px 0 9px;
+  font: 700 clamp(1.25rem, 3vw, 1.65rem)/1.35 var(--serif);
+}
+
+.moment-detail-description {
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.moment-detail-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.moment-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.moment-detail-actions a,
+.moment-like {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 5px;
+  color: var(--forest);
+  font: inherit;
+}
+
+.moment-like {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper-deep);
+  cursor: pointer;
+}
+
+.moment-like.liked { background: color-mix(in srgb, var(--sage) 18%, var(--card)); }
+.moment-like:disabled { cursor: default; }
+
+.moment-like-error {
+  width: 100%;
+  margin: 0;
+}
+
+.moment-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--forest);
+  font-size: .83rem;
+}
+
+@media (max-width: 500px) {
+  .life-moment-detail:not(.life-moment--anonymous) {
+    grid-template-columns: 37px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .life-moment-detail :deep(.life-moment-avatar) {
+    width: 37px;
+    height: 37px;
+  }
+}
 .preview-banner {
   display: flex;
   align-items: center;

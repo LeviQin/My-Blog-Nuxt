@@ -1,5 +1,5 @@
 <template>
-  <article class="life-moment">
+  <article class="life-moment" :class="{ 'life-moment--anonymous': !authorName && !authorImage }">
     <div v-if="authorName || authorImage" class="life-moment-avatar">
       <img
         v-if="authorImage && !avatarFailed"
@@ -17,15 +17,17 @@
     <div class="life-moment-body">
       <header class="life-moment-header">
         <strong v-if="authorName" class="life-moment-author">{{ authorName }}</strong>
-        <time :datetime="article.published_at || article.updated_at">
+        <time v-if="!detail" :datetime="article.published_at || article.updated_at">
           {{ articleDate(article.published_at || article.updated_at) }}
         </time>
       </header>
 
-      <div class="life-moment-content">
-        <h2><NuxtLink :to="`/posts/${article.id}`">{{ article.title }}</NuxtLink></h2>
-        <p v-if="article.article_description">{{ article.article_description }}</p>
-      </div>
+      <slot name="content">
+        <div class="life-moment-content">
+          <h2><NuxtLink :to="`/posts/${article.id}`">{{ article.title }}</NuxtLink></h2>
+          <p v-if="article.article_description">{{ article.article_description }}</p>
+        </div>
+      </slot>
 
       <div
         v-if="galleryImages.length > 1"
@@ -74,10 +76,12 @@
         <template v-for="tag in visibleTags" :key="tag.id || tag.name"><NuxtLink v-if="tag.href" class="tag" :to="tag.href"># {{ tag.name }}</NuxtLink><span v-else class="tag"># {{ tag.name }}</span></template>
       </div>
 
-      <footer class="life-moment-footer">
-        <NuxtLink class="life-moment-read" :to="`/posts/${article.id}`">查看全文 <UiIcon name="arrow-right" /></NuxtLink>
-        <span v-if="article.likes > 0" class="life-moment-likes" aria-label="喜欢数"><UiIcon name="heart" /> {{ article.likes }}</span>
-      </footer>
+      <slot name="footer">
+        <footer class="life-moment-footer">
+          <NuxtLink class="life-moment-read" :to="`/posts/${article.id}`">查看全文 <UiIcon name="arrow-right" /></NuxtLink>
+          <span v-if="article.likes > 0" class="life-moment-likes" aria-label="喜欢数"><UiIcon name="heart" /> {{ article.likes }}</span>
+        </footer>
+      </slot>
     </div>
 
   </article>
@@ -92,6 +96,8 @@ const props = defineProps<{
   tags?: Tag[]
   authorName?: string
   authorImage?: string
+  detail?: boolean
+  images?: string[]
 }>()
 const emit = defineEmits<{
   'image-click': [payload: {
@@ -108,10 +114,7 @@ const authorName = computed(() => String(props.authorName || '').trim())
 const authorImage = computed(() => String(props.authorImage || '').trim())
 const authorInitial = computed(() => authorName.value.slice(0, 1).toUpperCase())
 const galleryImages = computed(() => {
-  const configuredImages = Array.isArray(props.article.gallery_images)
-    ? props.article.gallery_images
-    : []
-  const images = configuredImages.length ? configuredImages : [articleImage(props.article)]
+  const images = props.images ?? props.article.gallery_images ?? [articleImage(props.article)]
   return dedupeGalleryImages(images).filter((image) => !failedImages.value[image]).slice(0, 9)
 })
 const visibleTags = computed(() => resolveArticleTags(props.article.article_tags, props.tags, 3))
@@ -135,3 +138,7 @@ function openPreview(image: string, index: number) {
   })
 }
 </script>
+
+<style scoped>
+.life-moment--anonymous { grid-template-columns: minmax(0, 1fr); }
+</style>
