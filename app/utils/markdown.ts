@@ -180,6 +180,23 @@ function htmlAttribute(attributes: string, name: string) {
   return match?.[1] || match?.[2] || match?.[3] || ''
 }
 
+function normalizeMarkdownSource(value: string) {
+  return normalizeRawImageTags(normalizeAdmonitionBoundaries(value))
+}
+
+export function isMarkdownOpeningExcerpt(value: string, excerpt: string) {
+  const compact = (text: string) => text.replace(/\s+/g, '')
+  const prefix = compact(excerpt).replace(/(?:…+|\.{3,})$/, '')
+  if (!prefix || !value) return false
+
+  const text = renderer.parse(normalizeMarkdownSource(value), {})
+    .flatMap(token => token.type === 'inline' ? token.children || [] : [])
+    .filter(token => token.type === 'text' || token.type === 'code_inline')
+    .map(token => token.content)
+    .join('')
+  return compact(text).startsWith(prefix)
+}
+
 export function renderMarkdown(value = '') {
-  return enhanceMarkdownImages(renderer.render(normalizeRawImageTags(normalizeAdmonitionBoundaries(value))))
+  return enhanceMarkdownImages(renderer.render(normalizeMarkdownSource(value)))
 }

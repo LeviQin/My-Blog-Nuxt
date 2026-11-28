@@ -23,7 +23,7 @@
         </template>
         <div v-else class="moment-detail-legacy">
           <h1>{{ article.title }}</h1>
-          <p v-if="article.article_description && article.article_description !== article.title" class="moment-detail-description">{{ article.article_description }}</p>
+          <p v-if="legacyMomentDescription" class="moment-detail-description">{{ legacyMomentDescription }}</p>
           <MarkdownBody ref="markdownBody" :source="article.content" :enable-image-preview="true" @image-click="openImageFromBody" />
         </div>
       </template>
@@ -73,7 +73,7 @@
 <script setup lang="ts">
 import type { Category, Tag } from '~/types/api'
 import { articleDate, articleImage, dedupeGalleryImages, isPinnedArticle, markdownHeadings, resolveArticleTags } from '~/utils/article'
-import { renderMarkdown } from '~/utils/markdown'
+import { isMarkdownOpeningExcerpt, renderMarkdown } from '~/utils/markdown'
 
 const route = useRoute()
 const api = useBlogApi()
@@ -117,6 +117,11 @@ const categoryLabel = computed(() => categoryNames.value.get(String(article.valu
 const isLifeMoment = computed(() => (data.value?.categories || []).some(category =>
   category.slug === 'daily' && String(category.id) === String(article.value?.category),
 ))
+const legacyMomentDescription = computed(() => {
+  const description = article.value?.article_description?.trim()
+  if (!description || description === article.value?.title?.trim()) return ''
+  return isMarkdownOpeningExcerpt(article.value?.content || '', description) ? '' : description
+})
 const lifeMomentImages = computed(() => {
   if (!isLifeMoment.value || !article.value) return []
   if (article.value.life_moment_text !== undefined) return article.value.gallery_images || []
