@@ -109,7 +109,11 @@ const article = computed(() => data.value?.article)
 const { settings } = useSiteSettings()
 const config = useRuntimeConfig()
 const shareUrl = computed(() => `${String(config.public.siteUrl || '').replace(/\/$/, '')}/posts/${id}`)
-const coverImage = computed(() => coverImageFailed.value ? '' : articleImage(article.value))
+const coverImage = computed(() => {
+  if (coverImageFailed.value) return ''
+  const image = articleImage(article.value)
+  return /default/i.test(image) ? '' : image
+})
 const headings = computed(() => markdownHeadings(article.value?.content || ''))
 const tags = computed(() => (data.value?.tags || []) as Tag[])
 const categoryNames = computed(() => new Map(((data.value?.categories || []) as Category[]).map((category) => [String(category.id), category.name || category.category_name || category.slug])))
