@@ -2035,7 +2035,7 @@ h3 {
 
 .post-cover {
   width: min(100%, 1000px);
-  max-height: 560px;
+  max-height: min(480px, 42vh);
   margin: 0 auto 45px;
   border-radius: var(--radius);
   object-fit: contain;
