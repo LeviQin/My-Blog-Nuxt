@@ -2038,7 +2038,8 @@ h3 {
   max-height: 560px;
   margin: 0 auto 45px;
   border-radius: var(--radius);
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
   box-shadow: var(--shadow);
 }
 
@@ -7094,7 +7095,7 @@ body::before {
 
   .post-cover-trigger .post-cover {
     height: clamp(260px, 78vw, 420px);
-    object-fit: cover;
+    object-fit: contain;
   }
 }
 

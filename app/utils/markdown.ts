@@ -184,6 +184,45 @@ function normalizeMarkdownSource(value: string) {
   return normalizeRawImageTags(normalizeAdmonitionBoundaries(value))
 }
 
+function removeDuplicateFirstImage(html: string, imageSrc: string) {
+  if (!imageSrc) return html
+
+  const imageMatch = /<img\b[^>]*>/i.exec(html)
+  if (!imageMatch || htmlAttribute(imageMatch[0], 'src').replace(/&amp;/g, '&') !== imageSrc) return html
+
+  const imageIndex = imageMatch.index
+  const imageTag = imageMatch[0]
+  const wrappers = [...html.matchAll(/<div class="markdown-image-(single|gallery)">[\s\S]*?<\/div>/g)]
+  const wrapper = wrappers.find(match => imageIndex >= (match.index || 0) && imageIndex < (match.index || 0) + match[0].length)
+  const removeImage = (before: string, after: string) => {
+    const linkedImageOpen = /<a\b[^>]*>\s*$/.exec(before)
+    const linkedImageClose = /^\s*<\/a>/i.exec(after)
+    if (linkedImageOpen && linkedImageClose) {
+      return before.slice(0, linkedImageOpen.index) + after.slice(linkedImageClose[0].length)
+    }
+    return before + after
+  }
+
+  if (wrapper) {
+    const wrapperHtml = wrapper[0]
+    const relativeIndex = imageIndex - (wrapper.index || 0)
+    const beforeImage = wrapperHtml.slice(0, relativeIndex)
+    const afterImage = wrapperHtml.slice(relativeIndex + imageTag.length)
+    let updatedWrapper = removeImage(beforeImage, afterImage)
+    const remainingImages = updatedWrapper.match(/<img\b[^>]*>/gi) || []
+
+    if (!remainingImages.length) {
+      return html.slice(0, wrapper.index) + html.slice((wrapper.index || 0) + wrapperHtml.length)
+    }
+    if (wrapper[1] === 'gallery' && remainingImages.length === 1) {
+      updatedWrapper = updatedWrapper.replace('markdown-image-gallery', 'markdown-image-single')
+    }
+    return html.slice(0, wrapper.index) + updatedWrapper + html.slice((wrapper.index || 0) + wrapperHtml.length)
+  }
+
+  return removeImage(html.slice(0, imageIndex), html.slice(imageIndex + imageTag.length))
+}
+
 export function isMarkdownOpeningExcerpt(value: string, excerpt: string) {
   const compact = (text: string) => text.replace(/\s+/g, '')
   const prefix = compact(excerpt).replace(/(?:…+|\.{3,})$/, '')
@@ -197,6 +236,7 @@ export function isMarkdownOpeningExcerpt(value: string, excerpt: string) {
   return compact(text).startsWith(prefix)
 }
 
-export function renderMarkdown(value = '') {
-  return enhanceMarkdownImages(renderer.render(normalizeMarkdownSource(value)))
+export function renderMarkdown(value = '', omitFirstImageSrc = '') {
+  const html = enhanceMarkdownImages(renderer.render(normalizeMarkdownSource(value)))
+  return removeDuplicateFirstImage(html, omitFirstImageSrc)
 }

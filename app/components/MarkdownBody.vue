@@ -5,12 +5,12 @@ import { renderMarkdown } from '~/utils/markdown'
 
 type ArticleImage = { src: string; alt: string }
 
-const props = defineProps<{ source?: string; enableImagePreview?: boolean }>()
+const props = defineProps<{ source?: string; enableImagePreview?: boolean; omitFirstImageSrc?: string }>()
 const emit = defineEmits<{
   'image-click': [payload: { image: ArticleImage; images: ArticleImage[]; index: number }]
 }>()
 const root = ref<HTMLElement>()
-const html = computed(() => renderMarkdown(props.source || ''))
+const html = computed(() => renderMarkdown(props.source || '', props.omitFirstImageSrc || ''))
 let highlighterPromise: Promise<typeof import('~/utils/highlighter.client')> | undefined
 
 async function enhanceCodeBlocks() {
